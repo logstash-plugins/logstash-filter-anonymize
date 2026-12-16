@@ -40,6 +40,41 @@ describe LogStash::Filters::Anonymize do
     end
   end
 
+  describe "anonymize integer with MURMUR3 algorithm" do
+    config <<-CONFIG
+      filter {
+        anonymize {
+          fields => ["id", "ids"]
+          algorithm => "MURMUR3"
+          key => ""
+        }
+      }
+    CONFIG
+
+    # expected values from Guava murmur3_32_fixed hashLong
+    sample({"id" => 42, "ids" => [0, -1, 2**31, -(2**40), 2**62]}) do
+      insist { subject.get("id") } == 1871679806
+      insist { subject.get("ids") } == [1669671676, 1651860712, 386683422, 1893155002, 3145138138]
+    end
+  end
+
+  describe "anonymize integer outside int64 with MURMUR3 algorithm" do
+    config <<-CONFIG
+      filter {
+        anonymize {
+          fields => ["id"]
+          algorithm => "MURMUR3"
+          key => ""
+        }
+      }
+    CONFIG
+
+    # hashed as its decimal string
+    sample({"id" => 2**64}) do
+      insist { subject.get("id") } == 2754623056
+    end
+  end
+
    describe "anonymize string with SHA1 alogrithm" do
     # The logstash config goes here.
     # At this time, only filters are supported.
