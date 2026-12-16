@@ -60,10 +60,17 @@ class LogStash::Filters::Anonymize < LogStash::Filters::Base
     OpenSSL::HMAC.hexdigest(digest, @key, data).force_encoding(Encoding::UTF_8)
   end
 
+  INT64_RANGE = (-2**63)..(2**63 - 1)
+  private_constant :INT64_RANGE
+
   def anonymize_murmur3(value)
     case value
-    when Integer # was Fixnum, removed in Ruby 3.2 (Logstash 9.4+); unified into Integer since Ruby 2.4
-      MurmurHash3::V32.int_hash(value)
+    when Integer
+      if INT64_RANGE.cover?(value)
+        MurmurHash3::V32.int64_hash(value)
+      else # outside int64, hash the decimal string
+        MurmurHash3::V32.str_hash(value.to_s)
+      end
     when String
       MurmurHash3::V32.str_hash(value)
     end
